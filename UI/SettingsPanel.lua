@@ -177,6 +177,7 @@ function SettingsPanel:Register()
         tooltip = self:BuildSubPanel("tooltip", Descriptors.tooltip),
         chat = self:BuildSubPanel("chat", Descriptors.chat),
         scale = self:BuildSubPanel("scale", Descriptors.scale),
+        friendList = self:BuildSubPanel("friendList", Descriptors.friendList),
     }
 
     if Descriptors.tweaks then
@@ -205,6 +206,7 @@ function SettingsPanel:Register()
     table.insert(orderedKeys, "chat")
     table.insert(orderedKeys, "audio")
     table.insert(orderedKeys, "scale")
+    table.insert(orderedKeys, "friendList")
     if Descriptors.tweaks then
         table.insert(orderedKeys, "tweaks")
     end

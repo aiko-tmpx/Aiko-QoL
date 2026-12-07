@@ -5,6 +5,23 @@ ns.UI.SettingsControls = Controls
 
 local Repository = ns.Core.Repository
 
+local RELOAD_REQUIRED_PATHS = {
+    ["modules.friendList.enabled"] = true,
+}
+
+StaticPopupDialogs["AIKO_QOL_CONFIRM_RELOAD"] = {
+    text = SETTINGS_CONFIRM_RELOAD_UI or "Changing this setting requires a UI reload. Reload now?",
+    button1 = ACCEPT or "Accept",
+    button2 = CANCEL or "Cancel",
+    OnAccept = function()
+        ReloadUI()
+    end,
+    timeout = 0,
+    whileDead = 1,
+    hideOnEscape = 1,
+    preferredIndex = 3,
+}
+
 local function RegisterWidget(registry, kind, widget, moduleKey, path)
     registry.items[#registry.items + 1] = {
         kind = kind,
@@ -33,6 +50,9 @@ local function CreateCheckbox(parent, label, path, x, y, registry, moduleKey)
         Repository:Set(path, self:GetChecked() and true or false)
         ns.Core.App:Update()
         if registry and registry.RefreshAll then registry:RefreshAll() end
+        if RELOAD_REQUIRED_PATHS[path] then
+            StaticPopup_Show("AIKO_QOL_CONFIRM_RELOAD")
+        end
     end)
 
     function checkbox:Refresh()
@@ -541,6 +561,7 @@ function Controls:ApplyModuleStates(registry)
     local chatEnabled = Repository:Get("modules.chat.enabled") and true or false
     local scaleEnabled = Repository:Get("modules.scale.enabled") and true or false
     local lootEnabled = Repository:Get("modules.loot.enabled") and true or false
+    local friendListEnabled = Repository:Get("modules.friendList.enabled") and true or false
 
     for _, item in ipairs(registry.items) do
         local enabled = true
@@ -556,6 +577,8 @@ function Controls:ApplyModuleStates(registry)
             enabled = scaleEnabled
         elseif item.module == "loot" and item.path ~= "modules.loot.enabled" then
             enabled = lootEnabled
+        elseif item.module == "friendList" and item.path ~= "modules.friendList.enabled" then
+            enabled = friendListEnabled
         end
 
         if item.kind == "checkbox" then

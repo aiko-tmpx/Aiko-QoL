@@ -132,17 +132,23 @@ end
 -- =========================================================================
 -- LOOT ROLL LISTENERS (CHAT_MSG_LOOT & PLAYER_REGEN_DISABLED)
 -- =========================================================================
+local function StripLootPrefix(str)
+    if not str or type(str) ~= "string" then return "" end
+    str = str:gsub("|HlootHistory:[^|]*|h.-|h:?%s*", "")
+    str = str:gsub("^%[Loot%]:%s*", "")
+    str = str:gsub("^%[Добыча%]:%s*", "")
+    return str
+end
+
 local function Invert(fmt)
     if not fmt or type(fmt) ~= "string" then return nil end
-    local p = fmt:gsub("%%%(","%%%%("):gsub("%%%)","%%%%)")
-    p = p:gsub("%(","%%("):gsub("%)","%%)")
-    p = p:gsub("%-","%%-"):gsub("%+","%%+")
-    p = p:gsub("%.","%%.")
+    local p = StripLootPrefix(fmt)
+    p = p:gsub("[%(%)%.%+%-%*%?%[%^%$]", "%%%1")
     p = p:gsub("%%%d%$s", "(.-)")
     p = p:gsub("%%%d%$d", "(%%d+)")
     p = p:gsub("%%s", "(.-)")
     p = p:gsub("%%d", "(%%d+)")
-    return p
+    return "^" .. p
 end
 
 local patterns = nil
@@ -160,6 +166,24 @@ local function GetLootPatterns()
 end
 
 local pendingRolls = {}
+local selfSelectedRolls = {}
+
+local function GetFirstWord(name)
+    return name and name:match("^([^%s%-]+)") or name
+end
+
+local function ParseRollType(str)
+    if not str or type(str) ~= "string" then return 0 end
+    local lower = str:lower()
+    if lower:find("need") or str:find("Нужн") or lower:find("нужн") then
+        return 1
+    elseif lower:find("greed") or str:find("Не откажусь") or lower:find("не откажусь") then
+        return 2
+    elseif lower:find("disenchant") or str:find("Распыл") or lower:find("распыл") then
+        return 3
+    end
+    return 0
+end
 
 local function CleanupExpiredRolls()
     local now = GetTime()
@@ -173,14 +197,64 @@ local function CleanupExpiredRolls()
             pendingRolls[itemKey] = nil
         end
     end
+    for itemKey, data in pairs(selfSelectedRolls) do
+        if now - data.time > 60 then
+            selfSelectedRolls[itemKey] = nil
+        end
+    end
 end
 
 local function CleanPlayerName(name)
     if not name or type(name) ~= "string" then return "" end
     name = name:gsub("|Hplayer:[^|]*|h%[?([^%]|]*)%]?|h", "%1")
+    name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     name = name:gsub("[%[%]]", "")
+    name = name:gsub("%s*%+%s*Role Bonus%.?$", "")
     name = name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%.$", "")
+    name = name:match("^([^-]+)") or name
+    if name == "You" or name == "Вы" or name == "вы" or (_G.YOU and name == _G.YOU) then
+        name = UnitName("player") or name
+    end
     return name
+end
+
+local function ParseActiveRoll(clean)
+    -- enUS: Need/Greed/Disenchant/Transmog Roll - 91 for [Item] by Player (+ Role Bonus)
+    local rTypeStr, rNum, rName = clean:match("^(%a+)%s+Roll%s*%-%s*(%d+)%s+for%s+.-%s+by%s+(.+)")
+    if rTypeStr then return rTypeStr, rNum, rName end
+
+    -- enUS legacy: Player has rolled Need - 91 for [Item]
+    rName, rTypeStr, rNum = clean:match("^(.+)%s+has rolled%s+(%a+)%s*%-%s*(%d+)%s+for")
+    if rTypeStr then return rTypeStr, rNum, rName end
+
+    -- ruRU Need / Greed: разыгрывается предмет "[Item]". Результат броска "Мне это нужно" у игрока Name: 32.
+    rTypeStr, rName, rNum = clean:match('Результат броска%s+"(.-)"%s+у игрока%s+(.-):%s*(%d+)')
+    if rTypeStr then return rTypeStr, rNum, rName end
+
+    -- ruRU Transmog: разыгрывается предмет "[Item]". Результат броска у игрока Name: 32
+    rName, rNum = clean:match("Результат броска%s+у игрока%s+(.-):%s*(%d+)")
+    if rName then return "", rNum, rName end
+
+    -- ruRU Disenchant / Role Bonus: Результат броска Name ("Распылить" / "Нужно") за предмет [Item]: 32...
+    rName, rTypeStr, rNum = clean:match('^Результат броска%s+(.-)%s+%("(.-)"%)%s+за предмет%s+.-:%s*(%d+)')
+    if rTypeStr then return rTypeStr, rNum, rName end
+
+    return nil
+end
+
+local function FindDeclinedPendingRoll(rolls, winner)
+    if not rolls or not winner or not DeclineName then return nil, nil end
+    local sex = UnitSex(winner)
+    local sexes = sex and { sex } or { 2, 3 }
+    for _, s in ipairs(sexes) do
+        local g, d, a, i, p = DeclineName(winner, s)
+        for _, declined in ipairs({ g, d, a, i, p }) do
+            if declined and rolls[declined] then
+                return rolls[declined], declined
+            end
+        end
+    end
+    return nil, nil
 end
 
 function LootService:InitListeners()
@@ -204,31 +278,21 @@ function LootService:InitListeners()
             or msg:match("(|Hitem:[^|]+|h%[[^%]]+%]%|h)")
         if not itemLink or not CanAccess(itemLink) then return end
 
-        local clean = msg:gsub("|HlootHistory:[^|]*|h.-|h:?%s*", "")
+        local clean = StripLootPrefix(msg)
         CleanupExpiredRolls()
 
-        -- 0. Intercept active roll lines (e.g. "[Loot]: Greed Roll - 91 for [Item] by Player")
-        local rTypeStr, rNum, rName = clean:match("(%a+)%s+Roll%s*%-%s*(%d+)%s+for%s+.-%s+by%s+(.+)")
-        if not rTypeStr then
-            rName, rTypeStr, rNum = clean:match("^(.+)%s+has rolled%s+(%a+)%s*%-%s*(%d+)%s+for")
-        end
+        local itemID = tonumber(itemLink:match("item:(%d+)"))
+        local key = itemID or itemLink:match("%[(.-)%]") or itemLink
+        local playerShort = UnitName("player")
 
+        -- 0a. Intercept active roll lines
+        local rTypeStr, rNum, rName = ParseActiveRoll(clean)
         if rTypeStr and rNum and rName then
-            local rType = 1
-            local lower = rTypeStr:lower()
-            if lower:find("greed") or lower:find("не откажусь") then
-                rType = 2
-            elseif lower:find("disenchant") or lower:find("распылен") then
-                rType = 3
-            end
-
-            local itemID = tonumber(itemLink:match("item:(%d+)"))
-            local key = itemID or itemLink:match("%[(.-)%]") or itemLink
             local cleanName = CleanPlayerName(rName)
             if cleanName ~= "" then
                 pendingRolls[key] = pendingRolls[key] or {}
                 pendingRolls[key][cleanName] = {
-                    rollType = rType,
+                    rollType = ParseRollType(rTypeStr),
                     rollNum = tonumber(rNum),
                     time = GetTime()
                 }
@@ -236,69 +300,105 @@ function LootService:InitListeners()
             return
         end
 
+        -- 0b. Intercept player roll selection lines
+        if clean:find("You have selected") or clean:find("Вы сказали:") or clean:find("Вы выбрали") then
+            local rType = ParseRollType(clean)
+            if rType > 0 then
+                selfSelectedRolls[key] = { rollType = rType, time = GetTime() }
+            end
+            return
+        end
+
         local p = GetLootPatterns()
         local winner = nil
         local isRoll = false
+        local isSelf = false
 
-        -- 1. Roll won by player
-        if p.rollSelf and clean:match(p.rollSelf) then
-            winner = UnitName("player")
+        -- 1. Roll won by player (standard + NO_SPAM)
+        if (p.rollSelf and clean:match(p.rollSelf))
+            or clean:match("^You%s+%(.-%)%s+Won:")
+            or clean:find("^You have won")
+            or clean:find("^You won")
+            or clean:find("^вы выиграли")
+            or clean:find("^Вы выиграли")
+            or clean:find("^вы выигрываете")
+            or clean:find("^Вы выигрываете")
+        then
+            winner = playerShort
             isRoll = true
-        elseif clean:find("You have won") or clean:find("You won") or clean:find("Вы выиграли") then
-            winner = UnitName("player")
+            isSelf = true
+        -- 2. Roll won by another player (NO_SPAM + standard)
+        elseif clean:match("^(.-)%s+%([^%)]+%)%s+Won:") then
+            winner = clean:match("^(.-)%s+%([^%)]+%)%s+Won:")
             isRoll = true
-        -- 2. Roll won by another player
         elseif p.rollOther and clean:match(p.rollOther) then
             winner = clean:match(p.rollOther)
             isRoll = true
-        elseif clean:find("won:") or clean:find("побеждает в розыгрыше") then
-            winner = clean:match("([%w%-%s\128-\255]+)%s+won:") or clean:match("([%w%-%s\128-\255]+)%s+побеждает в розыгрыше")
+        elseif clean:match("^(.-)%s+[Ww]on:") then
+            winner = clean:match("^(.-)%s+[Ww]on:")
+            isRoll = true
+        elseif clean:match("^(.-)%s+выигрывает предмет%s+") then
+            winner = clean:match("^(.-)%s+выигрывает предмет%s+")
+            isRoll = true
+        elseif clean:find("побеждает в розыгрыше") then
+            winner = clean:match("^(.-)%s+побеждает в розыгрыше")
             isRoll = true
         -- 3. Direct loot by player
-        elseif (p.lootSelf and clean:match(p.lootSelf)) or (p.lootSelfM and clean:match(p.lootSelfM)) then
-            winner = UnitName("player")
-        elseif clean:find("You receive loot") or clean:find("Ваша добыча") or clean:find("Вы получаете добычу") then
-            winner = UnitName("player")
+        elseif (p.lootSelf and clean:match(p.lootSelf))
+            or (p.lootSelfM and clean:match(p.lootSelfM))
+            or clean:find("^You receive loot")
+            or clean:find("^Ваша добыча")
+            or clean:find("^Вы получаете добычу")
+        then
+            winner = playerShort
+            isSelf = true
         -- 4. Direct loot by another player
         elseif p.lootOther and clean:match(p.lootOther) then
             winner = clean:match(p.lootOther)
         elseif p.lootOtherM and clean:match(p.lootOtherM) then
             winner = clean:match(p.lootOtherM)
-        elseif clean:find("receives loot") or clean:find("получает добычу") then
-            winner = clean:match("([%w%-%s\128-\255]+)%s+receives loot") or clean:match("([%w%-%s\128-\255]+)%s+получает добычу")
+        elseif clean:find("receives loot") then
+            winner = clean:match("^(.-)%s+receives loot")
+        elseif clean:find("получает добычу") then
+            winner = clean:match("^(.-)%s+получает добычу")
         end
 
         if not winner or not CanAccess(winner) then return end
         winner = CleanPlayerName(winner)
         if winner == "" then return end
 
+        local textWithoutLink = clean:gsub("|c.-|Hitem:[^|]+|h%[[^%]]+%]%|h|r", "")
+            :gsub("|Hitem:[^|]+|h%[[^%]]+%]%|h", "")
         local rollType = 0
-        local rollNum = clean:match("%((%d+)%)") or clean:match("%-%s*(%d+)%)")
+        local rollNum = tonumber(textWithoutLink:match("%([^%)]*(%d+)[^%)]*%)"))
 
         if isRoll then
-            local itemID = tonumber(itemLink:match("item:(%d+)"))
-            local key = itemID or itemLink:match("%[(.-)%]") or itemLink
+            local matchedKey = winner
             local cached = pendingRolls[key] and pendingRolls[key][winner]
+
+            if not cached and pendingRolls[key] then
+                cached, matchedKey = FindDeclinedPendingRoll(pendingRolls[key], winner)
+            end
 
             if cached then
                 rollType = cached.rollType
                 rollNum = cached.rollNum
-                pendingRolls[key][winner] = nil
+                pendingRolls[key][matchedKey] = nil
             else
-                if clean:find("Need") or clean:find("Нужно") then
-                    rollType = 1
-                elseif clean:find("Greed") or clean:find("Не откажусь") then
-                    rollType = 2
-                elseif clean:find("Disenchant") or clean:find("Распыление") then
-                    rollType = 3
-                else
-                    rollType = 1
+                rollType = ParseRollType(textWithoutLink)
+                if rollType == 0 and isSelf and selfSelectedRolls[key] then
+                    rollType = selfSelectedRolls[key].rollType
                 end
+            end
+            if isSelf then
+                selfSelectedRolls[key] = nil
             end
         end
 
-        local shortName = winner:match("^([^-]+)") or winner
-        local playerClass = select(2, UnitClass(shortName))
+        local shortName = GetFirstWord(winner) or winner
+        local playerClass = isSelf and select(2, UnitClass("player"))
+            or select(2, UnitClass(winner))
+            or (shortName ~= winner and select(2, UnitClass(shortName)) or nil)
         LootService:SpawnToast(winner, playerClass, itemLink, rollType, rollNum)
     end)
     self.eventFrame = frame

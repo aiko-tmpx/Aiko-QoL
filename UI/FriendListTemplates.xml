@@ -1,0 +1,40 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+    <Button name="AikoFriendDividerTemplate" registerForClicks="LeftButtonUp" virtual="true">
+        <Size x="298" y="20"/>
+        <Layers>
+            <Layer level="BACKGROUND">
+                <Texture parentKey="barBg" file="Interface\FriendsFrame\UI-FriendsFrame-HighlightBar" alpha="0.12">
+                    <Anchors>
+                        <Anchor point="TOPLEFT" x="0" y="0"/>
+                        <Anchor point="BOTTOMRIGHT" x="0" y="0"/>
+                    </Anchors>
+                </Texture>
+            </Layer>
+            <Layer level="ARTWORK">
+                <Texture parentKey="arrow">
+                    <Size x="12" y="12"/>
+                    <Anchors>
+                        <Anchor point="LEFT" x="6" y="0"/>
+                    </Anchors>
+                </Texture>
+                <FontString parentKey="name" inherits="GameFontNormalSmall" justifyH="LEFT">
+                    <Anchors>
+                        <Anchor point="LEFT" x="22" y="0"/>
+                        <Anchor point="RIGHT" x="-52" y="0"/>
+                    </Anchors>
+                </FontString>
+                <FontString parentKey="info" inherits="GameFontDisableSmall" justifyH="RIGHT">
+                    <Anchors>
+                        <Anchor point="RIGHT" x="-8" y="0"/>
+                    </Anchors>
+                </FontString>
+            </Layer>
+        </Layers>
+        <HighlightTexture file="Interface\QuestFrame\UI-QuestLogTitleHighlight" alphaMode="ADD">
+            <Anchors>
+                <Anchor point="TOPLEFT" x="0" y="-1"/>
+                <Anchor point="BOTTOMRIGHT" x="0" y="1"/>
+            </Anchors>
+        </HighlightTexture>
+    </Button>
+</Ui>

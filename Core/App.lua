@@ -15,6 +15,9 @@ function App:Update(isInitialLogin)
     local audioChanged, audioState = ns.Core.AudioService:ApplyForZone(zoneKey)
     local profile = self:GetProfile()
 
+    if ns.Core.TooltipService and ns.Core.TooltipService.Update then
+        ns.Core.TooltipService:Update()
+    end
     if ns.Core.ChatService and ns.Core.ChatService.UpdateState then
         ns.Core.ChatService:UpdateState()
     end
@@ -23,6 +26,9 @@ function App:Update(isInitialLogin)
     end
     if ns.Core.LootService and ns.Core.LootService.Update then
         ns.Core.LootService:Update()
+    end
+    if ns.Core.FriendListService and ns.Core.FriendListService.InitSocialUI then
+        ns.Core.FriendListService:InitSocialUI()
     end
 
     if isInitialLogin then
@@ -47,6 +53,9 @@ function App:InitEvents()
     frame:SetScript("OnEvent", function(_, event, arg1)
         if event == "ADDON_LOADED" and arg1 == addonName then
             ns.Core.Repository:EnsureDB()
+            if ns.Core.TooltipService and ns.Core.TooltipService.Update then
+                ns.Core.TooltipService:Update()
+            end
             if ns.Core.ChatService and ns.Core.ChatService.UpdateState then
                 ns.Core.ChatService:UpdateState()
             end
@@ -79,6 +88,9 @@ function App:Init()
     end
     if ns.Core.LootService and ns.Core.LootService.Init then
         ns.Core.LootService:Init()
+    end
+    if ns.Core.FriendListService and ns.Core.FriendListService.Init then
+        ns.Core.FriendListService:Init()
     end
     self:InitEvents()
     self.initialized = true

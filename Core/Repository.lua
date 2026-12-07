@@ -24,6 +24,7 @@ local function EnsureModuleTables(profile, defaults)
         profile.modules.chat.arrowKeys = defaults.profile.modules.chat.arrowKeys
     end
     TableUtils:EnsureTable(profile.modules, "scale", defaults.profile.modules.scale)
+    TableUtils:EnsureTable(profile.modules, "friendList", defaults.profile.modules.friendList)
     TableUtils:EnsureTable(profile.modules, "loot", defaults.profile.modules.loot)
     if profile.modules.loot and defaults.profile.modules.loot then
         if profile.modules.loot.enabled == nil then

@@ -41,6 +41,7 @@ ns.UI.SettingsDescriptors = {
             { type = "spacer" },
             { type = "checkbox", path = "modules.tooltip.showZone", label = L["TOOLTIP_SHOW_ZONE"] },
             { type = "checkbox", path = "modules.tooltip.showDistance", label = L["TOOLTIP_SHOW_DISTANCE"] },
+            { type = "checkbox", path = "modules.tooltip.armoryLink", label = L["TOOLTIP_ARMORY_LINK"] },
         },
     },
     chat = {
@@ -62,6 +63,17 @@ ns.UI.SettingsDescriptors = {
             { type = "checkbox", path = "modules.scale.enabled", label = L["MODULE_ENABLED"] },
             { type = "spacer" },
             { type = "input", path = "modules.scale.value", label = L["SCALE_SLIDER_LABEL"] },
+        },
+    },
+    friendList = {
+        moduleKey = "friendList",
+        title = L["TAB_FRIENDLIST"] or "Friend List",
+        description = L["DESC_FRIENDLIST"],
+        controls = {
+            { type = "checkbox", path = "modules.friendList.enabled", label = L["MODULE_ENABLED"], requiresReload = true },
+            { type = "spacer" },
+            { type = "checkbox", path = "modules.friendList.groups", label = L["FRIENDLIST_GROUPS"] },
+            { type = "checkbox", path = "modules.friendList.factionColors", label = L["FRIENDLIST_FACTION_COLORS"] },
         },
     },
     loot = {

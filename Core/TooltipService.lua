@@ -137,8 +137,8 @@ function TooltipService:OnTooltipSetUnit(tooltip)
         return
     end
 
-    local showZone = profile.modules.tooltip.showZone ~= false
-    local showDistance = profile.modules.tooltip.showDistance ~= false
+    local showZone = profile.modules.tooltip.showZone == true
+    local showDistance = profile.modules.tooltip.showDistance == true
 
     if showZone then
         local zone = GetParentZoneName(unit) or "Unknown"
@@ -151,9 +151,224 @@ function TooltipService:OnTooltipSetUnit(tooltip)
     end
 end
 
+local ARMORY_MENU_TYPES = {
+    "MENU_UNIT_SELF",
+    "MENU_UNIT_PLAYER",
+    "MENU_UNIT_TARGET",
+    "MENU_UNIT_FOCUS",
+    "MENU_UNIT_PARTY",
+    "MENU_UNIT_RAID_PLAYER",
+    "MENU_UNIT_RAID",
+    "MENU_UNIT_FRIEND",
+    "MENU_UNIT_FRIEND_OFFLINE",
+    "MENU_UNIT_CHAT_ROSTER",
+    "MENU_UNIT_GUILD",
+    "MENU_UNIT_ENEMY_PLAYER",
+    "MENU_UNIT_ARENA_ENEMY",
+}
+
+local function IsArmoryLinkEnabled()
+    local profile = ns.Core.Repository and ns.Core.Repository:GetProfile()
+    local tooltip = profile and profile.modules and profile.modules.tooltip
+    return tooltip and tooltip.enabled == true and tooltip.armoryLink == true
+end
+
+local function FormatArmoryUrl(first, last)
+    if not first or first == "" then
+        return nil
+    end
+
+    local trimmedFirst = first:match("^%s*(.-)%s*$")
+    if not trimmedFirst or trimmedFirst == "" then
+        return nil
+    end
+
+    local slug = (last and last ~= "") and (trimmedFirst .. "-" .. last) or trimmedFirst:gsub("%s+", "-")
+
+    local portal = "eu"
+    local getter = (C_CVar and C_CVar.GetCVar) or GetCVar
+    if getter then
+        local ok, val = pcall(getter, "portal")
+        if ok and IsSafe(val) and type(val) == "string" and val ~= "" then
+            portal = string.lower(val)
+        end
+    end
+
+    return string.format("https://armorywowforever.com/c/forever/%s/pvp/%s", portal, slug)
+end
+
+local function BuildArmoryLink(contextData)
+    if not contextData then
+        return nil
+    end
+
+    local unit = IsSafe(contextData.unit) and contextData.unit or nil
+    if unit and UnitExists(unit) and not UnitIsPlayer(unit) then
+        return nil
+    end
+
+    local first = IsSafe(contextData.name) and type(contextData.name) == "string" and contextData.name ~= "" and contextData.name or nil
+    local last = IsSafe(contextData.surname) and type(contextData.surname) == "string" and contextData.surname ~= "" and contextData.surname or nil
+
+    if unit and UnitExists(unit) and UnitFullName then
+        local ok, uName, uSurname = pcall(UnitFullName, unit)
+        if ok then
+            if (not first or first == "") and IsSafe(uName) and type(uName) == "string" and uName ~= "" then
+                first = uName
+            end
+            if (not last or last == "") and IsSafe(uSurname) and type(uSurname) == "string" and uSurname ~= "" then
+                last = uSurname
+            end
+        end
+    end
+
+    return FormatArmoryUrl(first, last)
+end
+
+local function GetHoveredLfgForeverRow()
+    local focus = (GetMouseFoci and GetMouseFoci()[1]) or (GetMouseFocus and GetMouseFocus())
+    if not focus or (focus.IsForbidden and focus:IsForbidden()) then
+        return nil
+    end
+    if focus.lfgfDetached and type(focus.resultID) == "number" then
+        return focus
+    end
+    local parent = focus.GetParent and focus:GetParent()
+    if parent and not (parent.IsForbidden and parent:IsForbidden()) and parent.lfgfDetached and type(parent.resultID) == "number" then
+        return parent
+    end
+    return nil
+end
+
+local function BuildLfgForeverArmoryLink(row)
+    if not (row and C_LFGList and C_LFGList.GetSearchResultInfo) then
+        return nil
+    end
+    local ok, info = pcall(C_LFGList.GetSearchResultInfo, row.resultID)
+    if not ok or not info or not IsSafe(info.leaderName) or type(info.leaderName) ~= "string" then
+        return nil
+    end
+    return FormatArmoryUrl(info.leaderName)
+end
+
+local lastArmoryCtrlUp = 0
+
+local function EnsureArmoryCopyPopup()
+    if StaticPopupDialogs["AIKO_QOL_ARMORY_LINK"] then
+        return
+    end
+
+    StaticPopupDialogs["AIKO_QOL_ARMORY_LINK"] = {
+        text = ns.L["TOOLTIP_ARMORY_POPUP_TEXT"] or "Copy Armory Link (Ctrl+C):",
+        button1 = CLOSE or "Close",
+        hasEditBox = true,
+        editBoxWidth = 340,
+        OnShow = function(dialog, data)
+            local editBox = dialog.editBox or dialog.EditBox
+            if not editBox then return end
+            if not editBox.aikoArmoryKeyHooked then
+                editBox.aikoArmoryKeyHooked = true
+                editBox:HookScript("OnKeyUp", function(self, key)
+                    local parent = self:GetParent()
+                    if not parent or parent.which ~= "AIKO_QOL_ARMORY_LINK" then
+                        return
+                    end
+                    if key == "LCTRL" or key == "RCTRL" then
+                        lastArmoryCtrlUp = GetTime and GetTime() or 0
+                        return
+                    end
+                    if key == "C" and (IsControlKeyDown() or ((GetTime and GetTime() or 0) - lastArmoryCtrlUp) < 0.25) then
+                        parent:Hide()
+                    end
+                end)
+            end
+            local url = type(data) == "string" and data or (type(dialog.data) == "string" and dialog.data or "")
+            editBox:SetText(url)
+            editBox:SetFocus()
+            editBox:HighlightText()
+        end,
+        EditBoxOnTextChanged = function(editBox, userInput)
+            local dialog = editBox:GetParent()
+            if userInput and dialog and type(dialog.data) == "string" then
+                editBox:SetText(dialog.data)
+                editBox:HighlightText()
+            end
+        end,
+        EditBoxOnEnterPressed = function(editBox)
+            editBox:GetParent():Hide()
+        end,
+        EditBoxOnEscapePressed = function(editBox)
+            editBox:GetParent():Hide()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+end
+
+function TooltipService:InitArmoryMenu()
+    if self.armoryMenuRegistered then
+        return
+    end
+    if not IsArmoryLinkEnabled() then
+        return
+    end
+    if not Menu or not Menu.ModifyMenu then
+        return
+    end
+
+    EnsureArmoryCopyPopup()
+    self.armoryMenuRegistered = true
+
+    local function AddArmoryButton(rootDescription, url)
+        rootDescription:CreateButton(ns.L["TOOLTIP_COPY_ARMORY_LINK"] or "Copy Armory Link", function()
+            StaticPopup_Show("AIKO_QOL_ARMORY_LINK", nil, nil, url)
+        end)
+    end
+
+    local function OnUnitMenu(_, rootDescription, contextData)
+        if not IsArmoryLinkEnabled() then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+
+        local url = BuildArmoryLink(contextData)
+        if not url then return end
+
+        AddArmoryButton(rootDescription, url)
+    end
+
+    for _, menuTag in ipairs(ARMORY_MENU_TYPES) do
+        Menu.ModifyMenu(menuTag, OnUnitMenu)
+    end
+
+    if Menu.PopulateDescription then
+        hooksecurefunc(Menu, "PopulateDescription", function(_, _, rootDescription)
+            if not IsArmoryLinkEnabled() then return end
+            if InCombatLockdown and InCombatLockdown() then return end
+            if not rootDescription or not rootDescription.CreateButton then return end
+            if rootDescription.GetTag and rootDescription:GetTag() ~= nil then return end
+            if rootDescription.GetParent and rootDescription:GetParent() ~= nil then return end
+
+            local row = GetHoveredLfgForeverRow()
+            if not row then return end
+
+            local url = BuildLfgForeverArmoryLink(row)
+            if not url then return end
+
+            AddArmoryButton(rootDescription, url)
+        end)
+    end
+end
+
+function TooltipService:Update()
+    self:InitArmoryMenu()
+end
+
 function TooltipService:Init()
     if self.initialized then return end
     self.initialized = true
+
+    self:InitArmoryMenu()
 
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)

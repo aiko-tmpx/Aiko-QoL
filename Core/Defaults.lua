@@ -6,16 +6,23 @@ ns.Defaults = {
         modules = {
             nameplates = { enabled = false, notifications = false },
             audio = { enabled = false, notifications = false },
-            tooltip = { enabled = false, showZone = true, showDistance = true },
-            chat = { enabled = false, whisperSound = false, arrowKeys = true },
+            tooltip = { enabled = false, showZone = false, showDistance = false, armoryLink = false },
+            chat = { enabled = false, whisperSound = false, arrowKeys = false },
             scale = { enabled = false, value = 0.59 },
             loot = {
-                enabled = true,
+                enabled = false,
                 minQuality = 3,
                 direction = "UP",
                 width = 240,
                 anchorX = 350,
                 anchorY = 0,
+            },
+            friendList = {
+                enabled = false,
+                factionColors = false,
+                groups = false,
+                compact = false,
+                collapsed = {},
             },
         },
         zones = {
