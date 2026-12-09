@@ -186,7 +186,7 @@ function SettingsPanel:Register()
             panels.friendList = self:BuildSubPanel("friendList", Descriptors.friendList)
         end
         if Descriptors.tweaks then
-            panels.tweaks = self:BuildSubPanel("tweaks", Descriptors.tweaks)
+            panels.tweaks = self:BuildSubPanel(nil, Descriptors.tweaks)
         end
     end
 
