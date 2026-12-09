@@ -74,7 +74,6 @@ ns.UI.SettingsDescriptors = {
             { type = "spacer" },
             { type = "checkbox", path = "modules.friendList.groups", label = L["FRIENDLIST_GROUPS"] },
             { type = "checkbox", path = "modules.friendList.factionColors", label = L["FRIENDLIST_FACTION_COLORS"] },
-            { type = "checkbox", path = "modules.friendList.compact", label = L["FRIENDLIST_COMPACT"] },
         },
     },
     loot = {

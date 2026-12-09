@@ -52,7 +52,6 @@ function FriendListView:ApplySocialCardFaction(card)
     if not svc or not svc:IsEnabled() or not card or not card.Background then return end
 
     local s = svc:GetSettings()
-    if not s.factionColors and not s.compact then return end
 
     local node = card.GetElementData and card:GetElementData()
     local data = node and (type(node.GetData) == "function" and node:GetData() or node)
@@ -65,10 +64,10 @@ function FriendListView:ApplySocialCardFaction(card)
             ApplyGradientTexture(card.Background, 0.72, 0.10, 0.10, 0.45, 0.15)
         elseif s.factionColors and faction == "Alliance" then
             ApplyGradientTexture(card.Background, 0.06, 0.35, 0.82, 0.45, 0.15)
-        elseif s.compact then
+        else
             ApplyGradientTexture(card.Background, 0x15 / 255, 0x1c / 255, 0x26 / 255, 0.90, 0.55)
         end
-    elseif s.compact then
+    else
         ApplyGradientTexture(card.Background, 0.06, 0.06, 0.07, 0.60, 0.25)
     end
 end
@@ -76,8 +75,6 @@ end
 function FriendListView:FormatSocialCard(card)
     local svc = GetService()
     if not svc or not svc:IsEnabled() or not card then return end
-    local s = svc:GetSettings()
-    if not s.compact then return end
 
     local node = card.GetElementData and card:GetElementData()
     local data = node and (type(node.GetData) == "function" and node:GetData() or node)
@@ -237,7 +234,7 @@ local function InstallSocialCardExtentCalculator(view)
         end
 
         local svc = GetService()
-        if not svc or not svc:IsEnabled() or not svc:GetSettings().compact then
+        if not svc or not svc:IsEnabled() then
             return view:CalculateTemplateExtent("FriendsListSocialCardTemplate")
         end
 

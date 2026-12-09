@@ -52,7 +52,7 @@ function FriendListService:GetSettings()
     if profile and profile.modules and profile.modules.friendList then
         return profile.modules.friendList
     end
-    return { enabled = false, factionColors = false, groups = false, compact = false, collapsed = {} }
+    return { enabled = false, factionColors = false, groups = false, collapsed = {} }
 end
 
 function FriendListService:IsEnabled()
@@ -73,9 +73,10 @@ function FriendListService:ParseGroupsFromNote(note)
     local groups = {}
     if not note or note == "" then return groups end
 
-    for tag in note:gmatch("#([^%s#%[%]]+)") do
-        if tag ~= "" then
-            groups[tag] = true
+    for tag in note:gmatch("#([^#%[%]\r\n]+)") do
+        local trimmed = tag:match("^%s*(.-)%s*$")
+        if trimmed and trimmed ~= "" then
+            groups[trimmed] = true
         end
     end
     for tag in note:gmatch("%[([^%[%]]+)%]") do

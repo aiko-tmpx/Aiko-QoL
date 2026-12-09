@@ -21,7 +21,6 @@ ns.Defaults = {
                 enabled = false,
                 factionColors = false,
                 groups = false,
-                compact = false,
                 collapsed = {},
             },
         },
