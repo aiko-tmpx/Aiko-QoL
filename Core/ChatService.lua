@@ -1,5 +1,9 @@
 local addonName, ns = ...
 
+if not ns.isForever and not ns.IsDev then
+    return
+end
+
 local ChatService = {}
 ns.Core.ChatService = ChatService
 

@@ -1,5 +1,9 @@
 local addonName, ns = ...
 
+if not ns.isForever and not ns.IsDev then
+    return
+end
+
 local TooltipService = {}
 ns.Core.TooltipService = TooltipService
 
@@ -73,12 +77,13 @@ local function GetParentZoneName(unit)
 end
 
 local function GetUnitDistanceText(unit)
+    local ydsUnit = (ns.L and ns.L["TOOLTIP_YARDS"]) or "yds"
     -- 1. Try modern UnitDistanceSquared API
     if UnitDistanceSquared then
         local ok, distSq = pcall(UnitDistanceSquared, unit)
         if ok and IsSafe(distSq) and type(distSq) == "number" and distSq >= 0 then
             local dist = math.floor(math.sqrt(distSq) + 0.5)
-            return dist .. " yds"
+            return dist .. " " .. ydsUnit
         end
     end
 
@@ -91,12 +96,12 @@ local function GetUnitDistanceText(unit)
                 local dx = px - ux
                 local dy = py - uy
                 local dist = math.floor(math.sqrt(dx * dx + dy * dy) + 0.5)
-                return dist .. " yds"
+                return dist .. " " .. ydsUnit
             end
         end
     end
 
-    return "Unknown"
+    return (ns.L and ns.L["UNKNOWN"]) or "Unknown"
 end
 
 function TooltipService:OnTooltipSetUnit(tooltip)
@@ -141,7 +146,7 @@ function TooltipService:OnTooltipSetUnit(tooltip)
     local showDistance = profile.modules.tooltip.showDistance == true
 
     if showZone then
-        local zone = GetParentZoneName(unit) or "Unknown"
+        local zone = GetParentZoneName(unit) or (ns.L and ns.L["UNKNOWN"]) or "Unknown"
         tooltip:AddDoubleLine(ns.L["TOOLTIP_ZONE_LABEL"] or "Zone:", zone, 1, 0.82, 0, 1, 1, 1)
     end
 
@@ -183,7 +188,8 @@ local function FormatArmoryUrl(first, last)
         return nil
     end
 
-    local slug = (last and last ~= "") and (trimmedFirst .. "-" .. last) or trimmedFirst:gsub("%s+", "-")
+    local normalizedFirst = trimmedFirst:gsub("%s+", "-")
+    local slug = (last and last ~= "") and (normalizedFirst .. "-" .. last) or normalizedFirst
 
     local portal = "eu"
     local getter = (C_CVar and C_CVar.GetCVar) or GetCVar

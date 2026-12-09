@@ -1,8 +1,6 @@
 local addonName, ns = ...
 
--- Gate strictly to WoW Forever (TOC 16001). Leave all other clients untouched.
-local _, _, _, tocversion = GetBuildInfo()
-if tocversion ~= 16001 and not ns.IsDev then
+if not ns.isForever and not ns.IsDev then
     return
 end
 
@@ -116,10 +114,15 @@ function LootService:SpawnToast(winnerName, playerClass, itemLink, rollType, rol
         return
     end
 
-    -- Deduplicate identical wins within 2.5s
+    -- Deduplicate identical wins within 2.5s and purge stale entries
     local key = tostring(itemLink) .. ":" .. tostring(winnerName)
     local now = GetTime()
-    if recentDedupe[key] and (now - recentDedupe[key] < 2.5) then
+    for k, ts in pairs(recentDedupe) do
+        if now - ts >= 2.5 then
+            recentDedupe[k] = nil
+        end
+    end
+    if recentDedupe[key] then
         return
     end
     recentDedupe[key] = now
@@ -243,14 +246,33 @@ local function ParseActiveRoll(clean)
 end
 
 local function FindDeclinedPendingRoll(rolls, winner)
-    if not rolls or not winner or not DeclineName then return nil, nil end
+    if not rolls or not winner then return nil, nil end
+
+    local shortWinner = GetFirstWord(winner)
+    for rollName, data in pairs(rolls) do
+        if GetFirstWord(rollName) == shortWinner then
+            return data, rollName
+        end
+    end
+
+    if not DeclineName or not GetNumDeclensionSets then return nil, nil end
     local sex = UnitSex(winner)
     local sexes = sex and { sex } or { 2, 3 }
     for _, s in ipairs(sexes) do
-        local g, d, a, i, p = DeclineName(winner, s)
-        for _, declined in ipairs({ g, d, a, i, p }) do
-            if declined and rolls[declined] then
-                return rolls[declined], declined
+        local numSets = GetNumDeclensionSets(winner, s) or 0
+        for declensionSet = 1, numSets do
+            local g, d, a, i, p = DeclineName(winner, s, declensionSet)
+            for _, declined in ipairs({ g, d, a, i, p }) do
+                if declined then
+                    if rolls[declined] then
+                        return rolls[declined], declined
+                    end
+                    for rollName, data in pairs(rolls) do
+                        if GetFirstWord(rollName) == declined then
+                            return data, rollName
+                        end
+                    end
+                end
             end
         end
     end

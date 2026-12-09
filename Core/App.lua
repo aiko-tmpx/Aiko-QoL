@@ -7,7 +7,7 @@ function App:GetProfile()
     return ns.Core.Repository:GetProfile()
 end
 
-function App:Update(isInitialLogin)
+function App:Update(isInitialLogin, changedModule)
     if not self.initialized then return end
 
     local zoneKey, zoneName = ns.Core.ZoneService:GetCurrentZone()
@@ -27,8 +27,8 @@ function App:Update(isInitialLogin)
     if ns.Core.LootService and ns.Core.LootService.Update then
         ns.Core.LootService:Update()
     end
-    if ns.Core.FriendListService and ns.Core.FriendListService.InitSocialUI then
-        ns.Core.FriendListService:InitSocialUI()
+    if changedModule == "friendList" and ns.Core.FriendListService and ns.Core.FriendListService.Refresh then
+        ns.Core.FriendListService:Refresh()
     end
 
     if isInitialLogin then
@@ -53,12 +53,6 @@ function App:InitEvents()
     frame:SetScript("OnEvent", function(_, event, arg1)
         if event == "ADDON_LOADED" and arg1 == addonName then
             ns.Core.Repository:EnsureDB()
-            if ns.Core.TooltipService and ns.Core.TooltipService.Update then
-                ns.Core.TooltipService:Update()
-            end
-            if ns.Core.ChatService and ns.Core.ChatService.UpdateState then
-                ns.Core.ChatService:UpdateState()
-            end
             if ns.UI.SettingsPanel then
                 ns.UI.SettingsPanel:Register()
             end

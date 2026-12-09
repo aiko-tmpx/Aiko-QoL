@@ -41,7 +41,7 @@ end
 
 function SettingsPanel:BuildControl(parent, moduleKey, control, y, registry)
     if control.type == "checkbox" then
-        Controls:CreateModuleCheckbox(parent, control.label, control.path, y, registry, moduleKey)
+        Controls:CreateModuleCheckbox(parent, control.label, control.path, y, registry, moduleKey, control.requiresReload)
         return y - 30
     end
     if control.type == "cvarCheckbox" then
@@ -110,17 +110,6 @@ function SettingsPanel:BuildSubPanel(moduleKey, descriptor)
     return panel
 end
 
-function SettingsPanel:RegisterLegacy(root, children, orderedKeys)
-    InterfaceOptions_AddCategory(root)
-    for _, key in ipairs(orderedKeys or {}) do
-        local panel = children[key]
-        if panel then
-            panel.parent = root.name
-            InterfaceOptions_AddCategory(panel)
-        end
-    end
-end
-
 function SettingsPanel:RegisterModern(root, children, orderedKeys)
     local rootCategory = Settings.RegisterCanvasLayoutCategory(root, root.name, root.name)
     Settings.RegisterAddOnCategory(rootCategory)
@@ -171,50 +160,49 @@ function SettingsPanel:Register()
 
     root.refresh = function() end
 
+    local isForever = ns.isForever or ns.IsDev
+
     local panels = {
         nameplates = self:BuildSubPanel("nameplates", Descriptors.nameplates),
         audio = self:BuildSubPanel("audio", Descriptors.audio),
-        tooltip = self:BuildSubPanel("tooltip", Descriptors.tooltip),
-        chat = self:BuildSubPanel("chat", Descriptors.chat),
-        scale = self:BuildSubPanel("scale", Descriptors.scale),
-        friendList = self:BuildSubPanel("friendList", Descriptors.friendList),
     }
 
-    if Descriptors.tweaks then
-        panels.tweaks = self:BuildSubPanel("tweaks", Descriptors.tweaks)
+    local orderedKeys = {}
+    if isForever then
+        if Descriptors.loot then
+            panels.loot = self:BuildSubPanel("loot", Descriptors.loot)
+            table.insert(orderedKeys, "loot")
+        end
+        if Descriptors.tooltip then
+            panels.tooltip = self:BuildSubPanel("tooltip", Descriptors.tooltip)
+        end
+        if Descriptors.chat then
+            panels.chat = self:BuildSubPanel("chat", Descriptors.chat)
+        end
+        if Descriptors.scale then
+            panels.scale = self:BuildSubPanel("scale", Descriptors.scale)
+        end
+        if Descriptors.friendList then
+            panels.friendList = self:BuildSubPanel("friendList", Descriptors.friendList)
+        end
+        if Descriptors.tweaks then
+            panels.tweaks = self:BuildSubPanel("tweaks", Descriptors.tweaks)
+        end
     end
 
-    if Descriptors.lfg and (select(4, GetBuildInfo()) == 16001 or ns.IsDev) then
-        panels.lfg = self:BuildSubPanel("lfg", Descriptors.lfg)
-    end
-    if Descriptors.loot and (select(4, GetBuildInfo()) == 16001 or ns.IsDev) then
-        panels.loot = self:BuildSubPanel("loot", Descriptors.loot)
-    end
+    table.insert(orderedKeys, "nameplates")
+    if isForever and panels.tooltip then table.insert(orderedKeys, "tooltip") end
+    if isForever and panels.chat then table.insert(orderedKeys, "chat") end
+    table.insert(orderedKeys, "audio")
+    if isForever and panels.scale then table.insert(orderedKeys, "scale") end
+    if isForever and panels.friendList then table.insert(orderedKeys, "friendList") end
+    if isForever and panels.tweaks then table.insert(orderedKeys, "tweaks") end
 
     self.rootPanel = root
     self.panels = panels
 
-    local orderedKeys = {}
-    if Descriptors.lfg and (select(4, GetBuildInfo()) == 16001 or ns.IsDev) then
-        table.insert(orderedKeys, "lfg")
-    end
-    if Descriptors.loot and (select(4, GetBuildInfo()) == 16001 or ns.IsDev) then
-        table.insert(orderedKeys, "loot")
-    end
-    table.insert(orderedKeys, "nameplates")
-    table.insert(orderedKeys, "tooltip")
-    table.insert(orderedKeys, "chat")
-    table.insert(orderedKeys, "audio")
-    table.insert(orderedKeys, "scale")
-    table.insert(orderedKeys, "friendList")
-    if Descriptors.tweaks then
-        table.insert(orderedKeys, "tweaks")
-    end
-
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterCanvasLayoutSubcategory and Settings.RegisterAddOnCategory then
         self:RegisterModern(root, panels, orderedKeys)
-    elseif InterfaceOptions_AddCategory then
-        self:RegisterLegacy(root, panels, orderedKeys)
     end
 
     self.isRegistered = true
@@ -230,9 +218,6 @@ function SettingsPanel:Open()
 
     if Settings and Settings.OpenToCategory and self.rootCategory then
         Settings.OpenToCategory(self.rootCategory:GetID())
-    elseif InterfaceOptionsFrame_OpenToCategory and self.rootPanel then
-        InterfaceOptionsFrame_OpenToCategory(self.rootPanel)
-        InterfaceOptionsFrame_OpenToCategory(self.rootPanel)
     end
 end
 

@@ -1,5 +1,9 @@
 local addonName, ns = ...
 
+if not ns.isForever and not ns.IsDev then
+    return
+end
+
 local ScaleService = {}
 ns.Core.ScaleService = ScaleService
 
@@ -30,7 +34,7 @@ local function IsEditModeActive()
 end
 
 local function ApplyGameMenuScale()
-    local frames = { _G.GameMenuFrame, _G.SettingsPanel, _G.InterfaceOptionsFrame }
+    local frames = { _G.GameMenuFrame, _G.SettingsPanel }
     for _, frame in ipairs(frames) do
         if frame and frame.SetScale then
             frame:SetScale(1)

@@ -22,8 +22,8 @@ Core/NotificationService.lua
 Core/TooltipService.lua
 Core/ChatService.lua
 Core/ScaleService.lua
-UI/FriendListTemplates.xml
 Core/FriendListService.lua
+UI/FriendListView.lua
 UI/LootToastView.lua
 Core/LootService.lua
 Core/App.lua

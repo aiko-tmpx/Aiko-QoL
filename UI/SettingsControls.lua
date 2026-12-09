@@ -5,16 +5,21 @@ ns.UI.SettingsControls = Controls
 
 local Repository = ns.Core.Repository
 
-local RELOAD_REQUIRED_PATHS = {
-    ["modules.friendList.enabled"] = true,
-}
-
 StaticPopupDialogs["AIKO_QOL_CONFIRM_RELOAD"] = {
-    text = SETTINGS_CONFIRM_RELOAD_UI or "Changing this setting requires a UI reload. Reload now?",
+    text = (ns.L and ns.L["ERR_CONFIRM_RELOAD"]) or SETTINGS_CONFIRM_RELOAD_UI or "Changing this setting requires a UI reload. Reload now?",
     button1 = ACCEPT or "Accept",
     button2 = CANCEL or "Cancel",
     OnAccept = function()
         ReloadUI()
+    end,
+    OnCancel = function(_, data)
+        if data and data.path ~= nil then
+            Repository:Set(data.path, data.previous)
+            ns.Core.App:Update(false, data.moduleKey)
+            if data.registry and data.registry.RefreshAll then
+                data.registry:RefreshAll()
+            end
+        end
     end,
     timeout = 0,
     whileDead = 1,
@@ -35,7 +40,7 @@ local function ResolveCheckboxTextRegion(checkbox)
     return checkbox.Text or _G[checkbox:GetName() and (checkbox:GetName() .. "Text") or ""]
 end
 
-local function CreateCheckbox(parent, label, path, x, y, registry, moduleKey)
+local function CreateCheckbox(parent, label, path, x, y, registry, moduleKey, requiresReload)
     local checkbox = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     checkbox:SetPoint("TOPLEFT", x, y)
 
@@ -47,11 +52,17 @@ local function CreateCheckbox(parent, label, path, x, y, registry, moduleKey)
     end
 
     checkbox:SetScript("OnClick", function(self)
-        Repository:Set(path, self:GetChecked() and true or false)
-        ns.Core.App:Update()
+        local newValue = self:GetChecked() and true or false
+        Repository:Set(path, newValue)
+        ns.Core.App:Update(false, moduleKey)
         if registry and registry.RefreshAll then registry:RefreshAll() end
-        if RELOAD_REQUIRED_PATHS[path] then
-            StaticPopup_Show("AIKO_QOL_CONFIRM_RELOAD")
+        if requiresReload then
+            StaticPopup_Show("AIKO_QOL_CONFIRM_RELOAD", nil, nil, {
+                path = path,
+                previous = not newValue,
+                moduleKey = moduleKey,
+                registry = registry,
+            })
         end
     end)
 
@@ -136,8 +147,8 @@ function Controls:CreateOptimizeButton(parent, label, moduleKey, y, registry)
     return button
 end
 
-function Controls:CreateModuleCheckbox(parent, label, path, y, registry, moduleKey)
-    return CreateCheckbox(parent, label, path, 16, y, registry, moduleKey)
+function Controls:CreateModuleCheckbox(parent, label, path, y, registry, moduleKey, requiresReload)
+    return CreateCheckbox(parent, label, path, 16, y, registry, moduleKey, requiresReload)
 end
 
 local function SetCVarValue(cvar, val)
@@ -455,7 +466,7 @@ end
 
 function Controls:CreateLootActionRow(parent, y, registry, moduleKey)
     local LootService = ns.Core.LootService
-    local L = ns.Locales or {}
+    local L = ns.L or {}
 
     local btn1 = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     btn1:SetPoint("TOPLEFT", 16, y)
@@ -555,30 +566,18 @@ function Controls:BuildAudioMatrix(parent, y, registry)
 end
 
 function Controls:ApplyModuleStates(registry)
-    local nameplatesEnabled = Repository:Get("modules.nameplates.enabled") and true or false
-    local audioEnabled = Repository:Get("modules.audio.enabled") and true or false
-    local tooltipEnabled = Repository:Get("modules.tooltip.enabled") and true or false
-    local chatEnabled = Repository:Get("modules.chat.enabled") and true or false
-    local scaleEnabled = Repository:Get("modules.scale.enabled") and true or false
-    local lootEnabled = Repository:Get("modules.loot.enabled") and true or false
-    local friendListEnabled = Repository:Get("modules.friendList.enabled") and true or false
+    local stateCache = {}
+    local function IsModuleEnabled(moduleKey)
+        if stateCache[moduleKey] == nil then
+            stateCache[moduleKey] = Repository:Get("modules." .. moduleKey .. ".enabled") and true or false
+        end
+        return stateCache[moduleKey]
+    end
 
     for _, item in ipairs(registry.items) do
         local enabled = true
-        if item.module == "nameplates" and item.path ~= "modules.nameplates.enabled" then
-            enabled = nameplatesEnabled
-        elseif item.module == "audio" and item.path ~= "modules.audio.enabled" then
-            enabled = audioEnabled
-        elseif item.module == "tooltip" and item.path ~= "modules.tooltip.enabled" then
-            enabled = tooltipEnabled
-        elseif item.module == "chat" and item.path ~= "modules.chat.enabled" then
-            enabled = chatEnabled
-        elseif item.module == "scale" and item.path ~= "modules.scale.enabled" then
-            enabled = scaleEnabled
-        elseif item.module == "loot" and item.path ~= "modules.loot.enabled" then
-            enabled = lootEnabled
-        elseif item.module == "friendList" and item.path ~= "modules.friendList.enabled" then
-            enabled = friendListEnabled
+        if item.module and item.path ~= ("modules." .. item.module .. ".enabled") then
+            enabled = IsModuleEnabled(item.module)
         end
 
         if item.kind == "checkbox" then

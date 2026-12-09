@@ -74,6 +74,7 @@ ns.UI.SettingsDescriptors = {
             { type = "spacer" },
             { type = "checkbox", path = "modules.friendList.groups", label = L["FRIENDLIST_GROUPS"] },
             { type = "checkbox", path = "modules.friendList.factionColors", label = L["FRIENDLIST_FACTION_COLORS"] },
+            { type = "checkbox", path = "modules.friendList.compact", label = L["FRIENDLIST_COMPACT"] },
         },
     },
     loot = {
@@ -88,9 +89,9 @@ ns.UI.SettingsDescriptors = {
                 path = "modules.loot.minQuality",
                 label = L["LOOT_MIN_QUALITY"] or "Minimum Quality",
                 options = {
-                    { value = 2, text = "|cff1eff00Uncommon|r and Above" },
-                    { value = 3, text = "|cff0070ddRare|r and Above" },
-                    { value = 4, text = "|cffa335eeEpic|r and Above" },
+                    { value = 2, text = L["LOOT_QUALITY_UNCOMMON"] or "|cff1eff00Uncommon|r and Above" },
+                    { value = 3, text = L["LOOT_QUALITY_RARE"] or "|cff0070ddRare|r and Above" },
+                    { value = 4, text = L["LOOT_QUALITY_EPIC"] or "|cffa335eeEpic|r and Above" },
                 },
             },
             {

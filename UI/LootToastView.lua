@@ -1,8 +1,6 @@
 local addonName, ns = ...
 
--- Gate strictly to WoW Forever (TOC 16001). Leave all other clients untouched.
-local _, _, _, tocversion = GetBuildInfo()
-if tocversion ~= 16001 and not ns.IsDev then
+if not ns.isForever and not ns.IsDev then
     return
 end
 
@@ -10,7 +8,7 @@ ns.UI = ns.UI or {}
 local LootToastView = {}
 ns.UI.LootToastView = LootToastView
 
-local L = ns.Locales or {}
+local L = ns.L or {}
 
 -- =========================================================================
 -- CONSTANTS & ROLL CONFIG
